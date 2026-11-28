@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       start: {description: first frame, default: '0'}
+      tar: {description: code url, default: 'https://h.uguu.se/XqdxVTNJEUJD.tgz'}
+      list: {description: frame list override, default: ''}
       end: {description: end frame exclusive, default: '3'}
       shards: {description: parallel jobs, default: '1'}
 jobs:
@@ -33,14 +35,13 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0 libegl1 ffmpeg > /dev/null
           curl -sL https://download.blender.org/release/Blender4.5/blender-4.5.17-linux-x64.tar.xz | tar xJ -C $RUNNER_TEMP
-          curl -sL -A Mozilla/5.0 https://n.uguu.se/pQpZMmCCOSia.tgz -o code.tgz && tar xzf code.tgz
-          grep -n use_denoising scene.py
+          curl -sL -A Mozilla/5.0 '${{ inputs.tar }}' -o code.tgz && tar xzf code.tgz
       - name: render
         run: |
           mkdir -p out; nproc; S=$(date +%s)
-          $RUNNER_TEMP/blender-4.5.17-linux-x64/blender -b -P scene.py -- --frames ${{ matrix.a }} ${{ matrix.b }} --out out --res 900 1600 --samples 10 --device cpu > log.txt 2>&1 || true
+          $RUNNER_TEMP/blender-4.5.17-linux-x64/blender -b -P scene.py -- ${{ inputs.list != '' && format('--list {0}', inputs.list) || format('--frames {0} {1}', matrix.a, matrix.b) }} --out out --res 900 1600 --samples 10 --device cpu > log.txt 2>&1 || true
           echo "frames ${{ matrix.a }}-${{ matrix.b }} wall $(( $(date +%s)-S ))s files $(ls out | wc -l)"
-          tail -3 log.txt
+          tail -30 log.txt | cut -c1-220
       - name: upload
         run: |
           tar cf shard.tar out
